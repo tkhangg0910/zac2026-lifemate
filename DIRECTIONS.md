@@ -88,3 +88,13 @@ Ghi chú KPI (lead, 14/11 22:45): cộng mọi hướng trên ở mức lạc qu
 
 Khi nhận một hướng: ghi giả thuyết, cổng (ngưỡng, số lần chạy) vào PR / ghi chú trước khi chạy, đo trên member NOVAL, báo
 kết quả theo mẫu (`colab/g6_persample.py`), cập nhật bảng này.
+
+## E. KẾT QUẢ 15/11 (cập nhật cuối goal)
+| Hướng | Kết quả |
+|---|---|
+| Ghi chú `Tính:` (ens5n = cn + cn2 + cn3 + e1 + dx) | G8' trượt ý chính (V-seen +1.88 < 2.42) nhưng **public 67.65** (+0.42) |
+| ASR final train nhiễu (`NOISE=1 SEED=42 asrfinal`, ens5nr = ens5n + gip_final_r42) | G9 trượt ý chính (T5 10 dB +0.54), sạch +0.66; **public 68.40** (tốt nhất) |
+| c4 thế hệ 2 (c5: 1399 mẫu app mới + 347 tự sửa lời) | v5 V-new2 +5.90 (cần +8) → trượt; V-seen +1.0. Data trên HF `extra/c5*`, `extra/vnew2_*` — còn mở để teammate thử ngưỡng/công thức khác |
+| ASR vote 3 model | WER −0.3, hỏng tham số 0 → không đáng |
+| 8A lọc tham số tuỳ chọn | trượt (−0.25) |
+Bản tốt nhất hiện tại để tái lập: **ens5nr** (LEAD cn, ENS `cn2:E1P cn3:E1D e1:E1 dx:E1P`, ASR `gip_final_r42`, max_tokens 640).
