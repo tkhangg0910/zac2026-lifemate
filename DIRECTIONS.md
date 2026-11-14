@@ -1,0 +1,82 @@
+# DIRECTIONS: hướng đã thử, đang làm, còn mở (cập nhật 14/11/2026 tối)
+
+Mục đích: không ai làm trùng. **Muốn nhận hướng nào thì điền tên vào cột Owner và commit/báo nhóm trước khi bắt đầu.**
+Mốc: ens5c4 = **67.23** public. Mọi số "val" dưới đây là trên bàn thử NOVAL (xem README mục 6). 1 điểm V-seen ≈ 2 mẫu.
+
+Nguồn chi tiết (workspace của lead, không nằm trong repo này): `SUBMISSIONS.md`, `RESULTS_SUMMARY.md`, `experiments.md`,
+`PROPOSALS.md` (vòng 1-7 + "Cập nhật 22:15"), `finetune/reports/EXTERNAL_REPOS_REVIEW.md`, `finetune/reports/FAILURE_ANALYSIS_R7.md`
+(phân tích theo mẫu 70 mẫu mất điểm vòng 7), docs Datyth `docs/experiments.md`, `docs/error_analysis.md`.
+
+## Luật bắt buộc
+
+1. **Không train / tune trên mẫu public test, env public, history public, audio public.** Được dùng catalog (schema) public +
+   code simulator `zaic_tools` để sinh data cho 11 app public-only (đã duyệt 09/11). Không đọc `public_test.jsonl` vào data.
+2. **DeepSeek (LLM ngoài) chỉ nhận data TRAIN.** Không gửi 200 câu val, c4-holdout, dev split hay bất cứ gì của public.
+3. **ID val không gửi ra ngoài** (kể cả danh sách id tập con), không đưa lên repo public.
+4. **Không tối ưu trực tiếp trên public:** không chọn thành phần / trọng số / ngưỡng theo điểm public, không nộp "để xem public nói gì".
+   Mỗi bản nộp phải qua cổng val ghi trước khi chạy. Không sửa script chấm.
+5. **Ngân sách nộp:** BTC 5 lượt/ngày, team tự giới hạn; mọi lượt nộp phải được lead duyệt và ghi vào `SUBMISSIONS.md`.
+   Docker mặc định ens5c4; chỉ đổi khi bản mới qua cổng val, public ≥ 67.73 và đạt thời gian.
+6. Không commit token / `.env` / data BTC / cache ASR / file dự đoán. Không đưa data BTC lên HF public. Không xoá gì trên HF khi chưa hỏi chủ repo.
+7. Không dùng output của Claude làm data train.
+
+## A. ĐÃ LÀM, CÓ LỢI (đang nằm trong ens5c4)
+
+| Hướng | Số | Ghi chú |
+|---|---|---|
+| Qwen3.5-4B thay Qwen3-4B, non-thinking | val 59.7 → 70.9; app lạ chênh 17.9 → 11.1 | Datyth |
+| Viết thường transcript trước agent | +7.6 val, +8.0 public | Datyth |
+| ASR Gipformer fine-tune (v2 → v3 → final: nhãn số theo cách đọc, augment, mọi audio TRAIN) | WER 17.05 → 7.74%; p1 + ASR final public 61.26 (+3.24) | |
+| Prompt E1P (tên + mô tả app, gợi ý khi tìm rỗng), E1D (bảng 15 ngày có thứ) | E1D: model gốc val 40.0 → 45.1 | đa dạng prompt cho ensemble |
+| Data recovery (92 quỹ đạo tìm sai → tìm đúng, ×2) + retry cap 2 + `--fuzzy-weight 0.3` | gộp trong p1 | Datyth |
+| Bỏ phiếu từng bước nhiều adapter | 1 → 3 → 5 ghế: 60.62 → 63.07 → 64.70 | |
+| Data c4 thế hệ 1 (993 mẫu, 11 app public-only, từ catalog) | 1 adapter V-new gold 77.4 → 91.3; public ens5 → ens5c4 **+2.53** | 3/5 ghế biết c4 |
+| Distill / askread của team (2420 dòng) cho ghế dx | ens3 63.07 | |
+
+## B. ĐÃ LÀM, KHÔNG LỢI (đừng làm lại nếu không có lý do mới)
+
+| Hướng | Kết quả | Nguồn |
+|---|---|---|
+| 7 ghế (ens7 = ens5c4 + cx4 + d1) | val ASR +1.13 (G5 qua) nhưng **public 66.91 (−0.32)** | vòng 5 |
+| Cả 5 ghế biết c4 (ens5c5) | V-new +0.62 < +1.5 (G1 trượt) | vòng 3 |
+| Bỏ phiếu 2 tầng (tên tool rồi tham số) | V-seen −0.28, V-new 0 (G2 trượt); code còn ở `LIFEMATE_VOTE=2stage` | vòng 3 |
+| ASR bỏ phiếu 3 seed (ghép theo từ) | WER 7.76 → 7.64 (−1.5% rel), hỏng tham số 13 → 13 (G4a trượt); lỗi ASR mang tính hệ thống | vòng 4 |
+| Nhiễu ASR cross-fit (5 fold) cho data LLM | 1 member −3.11 (G6s); ensemble +0.80 nhưng ròng theo mẫu 0 (G6' trượt) | vòng 5-6 |
+| Hotword ngữ cảnh 0.5 / 1.0 | +18 cụm tên đúng nhưng hỏng tham số giảm 0 (G7a); đầu cuối −0.33, ròng −4 (G7b' trượt) | vòng 6-7 |
+| Hotword toàn cục với ASR v2 (1.5-2.0) | chèn sai, WER 11.09% | Datyth |
+| ASR thêm TTS (v4, 1202 câu VieNeu) | end-to-end 68.64 < 71.87 | Datyth |
+| ITN (số đọc → chữ số) | +0.6, trong nhiễu | Datyth |
+| Đổi tên namespace app khi train (`--rename-apps`) | −1.1 trên app lạ | Datyth |
+| `--ground-args` (ID không x-ref phải có căn cứ) | public 48.15 vs 48.18 (0) | Datyth |
+| Luật hậu xử lý "số không căn cứ thì hỏi lại" | +0.2, nhiều giá trị đúng là kết quả tính | Datyth |
+| Data app tổng hợp (synth, 27 app không trùng public) | public 56.69 vs 58.02 (−1.3); tỷ lệ hỏi 12% → 8% | Datyth |
+| Hệ cũ của team (ASR splice `zac-ft` + LLM soup v4/v6, data distill riêng) | public 56.23 (10/11) < p1 tái lập 60.62; chuyển hẳn sang code Datyth | `E2E_SPLICE_SOUP_REPORT.md` |
+| Thinking mode / suy luận đầy đủ (v7) | chậm ×5, −3.6 dev_unseen | team |
+| Retrieval few-shot quỹ đạo | đội khác thấy giảm; tốn context | EXTERNAL_REPOS_REVIEW |
+
+## C. ĐANG LÀM (lead + engineer hiện tại, đừng nhận)
+
+| Hướng | Trạng thái | Cổng |
+|---|---|---|
+| Vòng 7: dòng ghi chú `Tính: <phép tính> = <giá trị>` trước call ghi (member `vn` bàn thử; `cn`, `cn2`, `cn3` bản cuối = cx/cx2/cx3 + ghi chú) | data: DeepSeek 493/519 mẫu TRAIN NOVAL được gắn (38.6% TRAIN có tham số ghi phải tính), QC 30 dòng 0 sai; harness max_tokens 640 cho các member này; đang train / đo | **G8'**: vn − vc V-seen chuẩn ≥ +1.5 (2 lần mỗi bên), tập con "phải tính" ròng ≥ 3, V-new ≥ −1.0, chặn hại trên ASR và khi lẫn ghế |
+| c4 thế hệ 2 cho 11 app public-only (~1500-2000 mẫu): (a) dạng bài TRAIN (điều kiện, tính, ngày giờ, ghép app mới + quen); (b) quỹ đạo search-first ("không biết mã thì search, không thấy thì dừng/hỏi") cho stocks, flights, train_bus_tickets, grocery; (c) bản nhiễu làm hỏng tên thực thể miền mới, agent tra lại; (d) ~300 mẫu TRAIN chèn tự sửa lời ("à nhầm"), gold giữ nguyên | đang sinh đêm 14/11 (spec: PROPOSALS "Cập nhật 22:15"); thay 3 ghế c4 | ghế mới − vc: V-new2 ≥ +8, V-seen ≥ −1.0, hỏi lại lệch ≤ 3 pp |
+| Đóng Docker ens5c4 + đo thời gian trên GPU thật | chưa có máy Linux + Docker + GPU | max < 25 s / mẫu |
+
+## D. CÒN MỞ (chưa ai nhận; điền Owner để nhận)
+
+Ước lượng điểm mất (val, FAILURE_ANALYSIS_R7): agent trên transcript chuẩn ~16, ASR thêm ~8 (public 10-12), app mới ~8 (ước).
+
+| # | Hướng | Nhắm lỗi | Kỳ vọng public | Chi phí | Owner |
+|---|---|---|---|---|---|
+| D1 | **Bộ giải ngày / giờ / số tất định trong code** (tool nội bộ hoặc bước tiền xử lý: "thứ ba tuần sau", "trước 30 phút", cộng giờ, đổi số đọc); model chỉ gọi / chép kết quả | điều kiện + tính + ngày giờ tương đối (4.5 điểm val; 39% TRAIN có tham số phải tính) | +0.3 đến +1.0 | 1-2 ngày code + train lại 1 member; bổ sung / thay cho C (Tính:) | |
+| D2 | **Data tự sửa lời** (self-correction: "à nhầm", "à không") trên TRAIN, gold giữ nguyên | 3-4 mẫu luôn sai (1.5 điểm val) | +0.2 đến +0.5 | thấp nếu gộp vào c4 thế hệ 2 (d); kiểm với C trước | |
+| D3 | **ASR splice** Gipformer gốc + PhoWhisper-medium **tự fine-tune NOVAL** làm donor (vùng lệch lấy từ donor nếu không phải âm tiết Việt; repo `ext_repos/pipeline/src/asr_splice.py`) | tên riêng nước ngoài / từ mượn tiếng Anh (29 mẫu ASR thực thể, 8.1 điểm val) | +0.5 đến +1.5 nếu khác kiểu lỗi | cao: fine-tune PhoWhisper (~0.76B, tổng ~5.7B < 6B), latency ASR; model `zalo101/*-zac-ft` có thể đã thấy audio val → phải tự train | |
+| D4 | **Quy ước call**: bỏ tham số tuỳ chọn không nói ra (`end` của create_event, `time` bịa, `date` thừa), call đọc đúng như gold | 12 mẫu, 4.3 điểm val (hash đúng mà vẫn mất F1) | +0.3 đến +0.8 | thấp-vừa: lọc / sửa data theo thống kê nhãn TRAIN; tránh luật hậu xử lý cứng (đã âm) | |
+| D5 | **Rejection-sampling self-training (RFT)**: chạy ensemble trên TRAIN với transcript ASR NOVAL, giữ quỹ đạo điểm tối đa làm SFT | lỗi do nhiễu ASR | 0 đến +0.8 | ~4 giờ suy luận + train lại; rủi ro nhân bản mẫu dễ | |
+| D6 | **Search-first trên app quen** (không đoán id; tra contacts / list trước khi ghi) | sai tool / đoán id (5 mẫu, 2.3 điểm val) | +0.2 đến +0.5 | thấp nếu dùng cùng pipeline c4 thế hệ 2 (b) | |
+| D7 | **2 giả thuyết ASR trong prompt** (N-best / transcript thứ hai cho LLM tự chọn) | ASR thực thể / số | +0.5 đến +1.0 (trần đo 1.9) | cao: cần ASR thứ 2 + train lại mọi member | |
+| D8 | **Chốt an toàn thời gian**: quá 18 s thì các lượt còn lại chỉ hỏi LEAD | bảo hiểm 30 s trên A30 | 0 (bảo hiểm) | ~10 dòng trong `ensemble.py` / `agent.py` + assert đồng hồ giả | |
+| D9 | Thêm 200 câu val vào ASR của bàn thử / 3 epoch LLM (đo bằng LAO trước) | chung | 0 đến +0.5 | 1 lần train | |
+
+Khi nhận một hướng: ghi giả thuyết, cổng (ngưỡng, số lần chạy) vào PR / ghi chú trước khi chạy, đo trên member NOVAL, báo
+kết quả theo mẫu (`colab/g6_persample.py`), cập nhật bảng này.

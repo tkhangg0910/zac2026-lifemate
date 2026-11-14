@@ -1,0 +1,30 @@
+# bí mật
+.env
+.env.*
+*.token
+.hf_token
+# data BTC (kit, train, public_test, audio), cache ASR, data SFT, bản dự đoán: KHÔNG commit
+/data/
+/kit/
+/train+public_test/
+*.wav
+*.mp3
+*.flac
+*.tar
+*.tar.gz*
+*.zip
+*.jsonl
+/submissions/
+/result/
+/result_docker/
+/runs/
+# trọng số và sản phẩm chạy (tải bằng scripts/get_weights.sh)
+/models/
+/outputs/
+zac2026_*.tar.gz*
+# môi trường
+__pycache__/
+.pytest_cache/
+.venv*/
+*.pyc
+unsloth_compiled_cache/
