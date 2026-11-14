@@ -35,8 +35,8 @@ Công thức từng adapter:
 | `cx` | data p1 (toàn TRAIN + 200 val, 2 bản transcript chuẩn / Gipformer gốc, recovery ×2) + `c4all_e1p.jsonl` | E1P | 3407 |
 | `cx2` | data `dx` + `c4all_e1p.jsonl` | E1P | 4242 |
 | `cx3` | data `d1` (E1D + recovery) + `c4all_e1d.jsonl` | E1D | 777 |
-| `e1` | data p1 dựng bằng prompt E1 (vòng 12/11) | E1 | xem HF `data_full_e1/` |
-| `dx` | data p1 + 2420 dòng distill / askread của team, đổi sang E1P bằng `colab/distill_e1p.py` | E1P | xem HF `data_full_dx/` |
+| `e1` | data p1 dựng bằng prompt E1 (vòng 12/11) | E1 | `ORCH=E1 REC=0 SEED=1234` (adapter có sẵn `llm-lora-e1`) |
+| `dx` | data p1 + 2420 dòng distill / askread của team, đổi sang E1P bằng `colab/distill_e1p.py` | E1P | `ORCH=E1P SEED=2026` + `extra/dx_distill.jsonl` (2420 dòng; adapter có sẵn `llm-lora-dx`) |
 
 `c4all_*` = 993 mẫu tổng hợp cho **11 app chỉ có ở public** (sinh từ catalog public + simulator, không dùng mẫu / env public), mỗi
 mẫu 2 bản (gold, kiểu ASR). Tham số: 5 adapter = **4.884B** (< 5B cho LLM); + ASR 0.068B.
@@ -56,7 +56,7 @@ Chạy lại không trùng từng bit (vLLM greedy vẫn lệch theo batch / pre
 ## 2. Lấy trọng số
 
 Trọng số nằm ở repo HF **private** `tkhangg0910/lifemate-p1-repro` (thư mục `llm-lora-cx`, `llm-lora-cx2`, `llm-lora-cx3`,
-`llm-lora-e1`, `llm-lora-dx`, `asr-gipformer`; data SFT ở `data_full_<member>/`, `extra/*.jsonl`). Cần quyền đọc: **hỏi chủ repo**
+`llm-lora-e1`, `llm-lora-dx`, `asr-gipformer`; data SFT ở `extra/*.jsonl` và `data_full_{vc,cx,cx2,cx3}/`; data của member khác đã xoá để tiết kiệm chỗ, dựng lại bằng lệnh dưới). Cần quyền đọc: **hỏi chủ repo**
 thêm tài khoản HF của bạn, rồi tạo token đọc của chính bạn.
 
 ```bash
@@ -118,8 +118,8 @@ bash colab/p1_repro.sh asr                            # Gipformer final: 3 epoch
 M=cx  ORCH=E1P REC=1 SEED=3407 EXTRA=c4all_e1p.jsonl bash colab/p1_repro.sh member
 M=cx2 BASE=dx  SEED=4242 EXTRA=c4all_e1p.jsonl       bash colab/p1_repro.sh member
 M=cx3 BASE=d1  SEED=777  EXTRA=c4all_e1d.jsonl       bash colab/p1_repro.sh member
-M=e1 bash colab/p1_repro.sh member                    # dùng lại HF data_full_e1/ (seed gốc: hỏi chủ repo)
-M=dx bash colab/p1_repro.sh member                    # dùng lại HF data_full_dx/
+M=e1 ORCH=E1 REC=0 SEED=1234 bash colab/p1_repro.sh member
+M=dx ORCH=E1P SEED=2026 EXTRA=dx_distill.jsonl bash colab/p1_repro.sh member
 M=d1 ORCH=E1D REC=1 SEED=777 bash colab/p1_repro.sh member   # chỉ cần làm BASE cho cx3
 ```
 
