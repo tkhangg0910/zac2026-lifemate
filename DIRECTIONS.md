@@ -1,4 +1,4 @@
-# DIRECTIONS: hướng đã thử, đang làm, còn mở (cập nhật 14/11/2026 tối)
+# DIRECTIONS: hướng đã thử, đang làm, còn mở (cập nhật 14/11/2026 23:00)
 
 Mục đích: không ai làm trùng. **Muốn nhận hướng nào thì điền tên vào cột Owner và commit/báo nhóm trước khi bắt đầu.**
 Mốc: ens5c4 = **67.23** public. Mọi số "val" dưới đây là trên bàn thử NOVAL (xem README mục 6). 1 điểm V-seen ≈ 2 mẫu.
@@ -60,7 +60,12 @@ Nguồn chi tiết (workspace của lead, không nằm trong repo này): `SUBMIS
 |---|---|---|
 | Vòng 7: dòng ghi chú `Tính: <phép tính> = <giá trị>` trước call ghi (member `vn` bàn thử; `cn`, `cn2`, `cn3` bản cuối = cx/cx2/cx3 + ghi chú) | data: DeepSeek 493/519 mẫu TRAIN NOVAL được gắn (38.6% TRAIN có tham số ghi phải tính), QC 30 dòng 0 sai; harness max_tokens 640 cho các member này; đang train / đo | **G8'**: vn − vc V-seen chuẩn ≥ +1.5 (2 lần mỗi bên), tập con "phải tính" ròng ≥ 3, V-new ≥ −1.0, chặn hại trên ASR và khi lẫn ghế |
 | c4 thế hệ 2 cho 11 app public-only (~1500-2000 mẫu): (a) dạng bài TRAIN (điều kiện, tính, ngày giờ, ghép app mới + quen); (b) quỹ đạo search-first ("không biết mã thì search, không thấy thì dừng/hỏi") cho stocks, flights, train_bus_tickets, grocery; (c) bản nhiễu làm hỏng tên thực thể miền mới, agent tra lại; (d) ~300 mẫu TRAIN chèn tự sửa lời ("à nhầm"), gold giữ nguyên | đang sinh đêm 14/11 (spec: PROPOSALS "Cập nhật 22:15"); thay 3 ghế c4 | ghế mới − vc: V-new2 ≥ +8, V-seen ≥ −1.0, hỏi lại lệch ≤ 3 pp |
-| Đóng Docker ens5c4 + đo thời gian trên GPU thật | chưa có máy Linux + Docker + GPU | max < 25 s / mẫu |
+| **ASR v5 bền nhiễu** (BTC có thể chèn nhiễu vào audio chấm): bàn thử val 762 audio ở sạch / 20 / 10 / 5 dB (nhiễu tách riêng khỏi nhiễu train); đo mốc ASR NOVAL s33, s11; thêm `--noise-dir` vào train_gipformer (xác suất 0.6, SNR 3-25 dB, 3 loại nhiễu, vang 0.2); train r33, r11 rồi bản final `gip_final_r` → `ens5c4r`. Nhánh phụ: khử nhiễu DeepFilterNet trước ASR (0 train) | lead chọn 14/11 22:30 (PROPOSALS "Cập nhật 22:30"); đo mốc trước, hệ hiện tại tụt < 2 điểm ở 10 dB thì dừng | **G9**: WER sạch tăng ≤ 0.2; WER nhiễu giảm ≥ 15% rel; T5 sạch ≥ −0.5; T5 ở 10 dB ≥ +2.0 và ròng ≥ +4 |
+| **8A = D4 quy ước call**: lọc tham số tuỳ chọn không nói ra ngay trong harness, luật rút từ nhãn TRAIN NOVAL; đo bằng replay offline trên các lần chạy val có sẵn (không GPU) | lead đề xuất (FAILURE_ANALYSIS_R7), **chờ chủ repo duyệt** | TB tăng ≥ 1.0, xấu đi ≤ 1/3 tốt lên, không seed nào âm |
+| Kế hoạch nộp 15/11 (3 lượt): 03-04h `ens5n` ("Tính:"); ~07-12h `ens5c4r` (nếu G9 qua) hoặc `ens5g2` (c4 thế hệ 2, nếu qua V-new2); 16-20h bản gộp các thành phần đã qua cổng = ứng viên Docker. 20:00 15/11 khoá thành phần; 16/11 chỉ Docker | PROPOSALS "Cập nhật 22:45" | không nộp biến thể để dò |
+| Đóng Docker ens5c4 + đo thời gian trên GPU thật | chưa có máy Linux + Docker + GPU (homeserver cần cài Docker) | max < 25 s / mẫu |
+
+Ghi chú KPI (lead, 14/11 22:45): cộng mọi hướng trên ở mức lạc quan ~+5 → dự báo 68-71 public; P(≥70) ~20-25%, P(≥80) < 1% bằng cách hợp lệ. Trần nếu ASR hoàn hảo ~75-79.
 
 ## D. CÒN MỞ (chưa ai nhận; điền Owner để nhận)
 
@@ -71,7 +76,9 @@ Nguồn chi tiết (workspace của lead, không nằm trong repo này): `SUBMIS
 | D1 | **Bộ giải ngày / giờ / số tất định trong code** (tool nội bộ hoặc bước tiền xử lý: "thứ ba tuần sau", "trước 30 phút", cộng giờ, đổi số đọc); model chỉ gọi / chép kết quả | điều kiện + tính + ngày giờ tương đối (4.5 điểm val; 39% TRAIN có tham số phải tính) | +0.3 đến +1.0 | 1-2 ngày code + train lại 1 member; bổ sung / thay cho C (Tính:) | |
 | D2 | **Data tự sửa lời** (self-correction: "à nhầm", "à không") trên TRAIN, gold giữ nguyên | 3-4 mẫu luôn sai (1.5 điểm val) | +0.2 đến +0.5 | thấp nếu gộp vào c4 thế hệ 2 (d); kiểm với C trước | |
 | D3 | **ASR splice** Gipformer gốc + PhoWhisper-medium **tự fine-tune NOVAL** làm donor (vùng lệch lấy từ donor nếu không phải âm tiết Việt; repo `ext_repos/pipeline/src/asr_splice.py`) | tên riêng nước ngoài / từ mượn tiếng Anh (29 mẫu ASR thực thể, 8.1 điểm val) | +0.5 đến +1.5 nếu khác kiểu lỗi | cao: fine-tune PhoWhisper (~0.76B, tổng ~5.7B < 6B), latency ASR; model `zalo101/*-zac-ft` có thể đã thấy audio val → phải tự train | |
-| D4 | **Quy ước call**: bỏ tham số tuỳ chọn không nói ra (`end` của create_event, `time` bịa, `date` thừa), call đọc đúng như gold | 12 mẫu, 4.3 điểm val (hash đúng mà vẫn mất F1) | +0.3 đến +0.8 | thấp-vừa: lọc / sửa data theo thống kê nhãn TRAIN; tránh luật hậu xử lý cứng (đã âm) | |
+| D4 | **Quy ước call** (phần harness = 8A ở mục C, đã có người; phần sửa DATA theo thống kê nhãn TRAIN vẫn mở): bỏ tham số tuỳ chọn không nói ra (`end` của create_event, `time` bịa, `date` thừa), call đọc đúng như gold | 12 mẫu, 4.3 điểm val (hash đúng mà vẫn mất F1) | +0.3 đến +0.8 | thấp-vừa: lọc / sửa data; tránh luật hậu xử lý cứng (đã âm) | |
+| D10 | **ASR: nhãn / target sạch hơn cho fine-tune Gipformer** (tên riêng, từ mượn tiếng Anh, mã có chữ + số như "RV183", thương hiệu app mới) + augment TTS đa dạng tên | ASR thực thể (29 mẫu, 8.1 điểm val) | +0.5 đến +2 (1 điểm WER ≈ 1 điểm val) | vừa: 1 giờ train ASR / bản; TTS từng âm (v4) nên phải đa dạng tên | |
+| ✗ | **Train ASR / LLM trên audio, mẫu hoặc history của public test** (pseudo-label, sửa tay) | | | **CẤM** theo thể lệ BTC (`ref/ZAIC_2026/lifemate/README.md` dòng 74) và luật team 09/11; không sang private | — |
 | D5 | **Rejection-sampling self-training (RFT)**: chạy ensemble trên TRAIN với transcript ASR NOVAL, giữ quỹ đạo điểm tối đa làm SFT | lỗi do nhiễu ASR | 0 đến +0.8 | ~4 giờ suy luận + train lại; rủi ro nhân bản mẫu dễ | |
 | D6 | **Search-first trên app quen** (không đoán id; tra contacts / list trước khi ghi) | sai tool / đoán id (5 mẫu, 2.3 điểm val) | +0.2 đến +0.5 | thấp nếu dùng cùng pipeline c4 thế hệ 2 (b) | |
 | D7 | **2 giả thuyết ASR trong prompt** (N-best / transcript thứ hai cho LLM tự chọn) | ASR thực thể / số | +0.5 đến +1.0 (trần đo 1.9) | cao: cần ASR thứ 2 + train lại mọi member | |
