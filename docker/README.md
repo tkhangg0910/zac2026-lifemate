@@ -1,7 +1,8 @@
 # LifeMate solution (Zalo AI Challenge 2026, Track 1)
 
-Bản **ens5c4** (public test **67.23**, 2026-11-14): 5 LoRA bỏ phiếu từng bước (LEAD cx, cx2, cx3, e1, dx); phần dưới là mô tả gốc của release 61.26 (1 adapter), pipeline giống hệt ngoài bước bỏ phiếu. A spoken Vietnamese request becomes tool calls on the sample's
-single `ToolEnv`: Gipformer ASR on CPU, then a Qwen3.5-4B agent with a LoRA adapter, served by a local vLLM.
+Release **ens5zr** (public test **70.03**, 2026-11-15). A spoken Vietnamese request becomes tool calls on the sample's single
+`ToolEnv`: Gipformer ASR on CPU (fine-tuned with noise augmentation), then a Qwen3.5-4B agent where **five LoRA adapters vote
+step by step** (LEAD `cz`, then `cz2`, `cz3`, `e1`, `dx`), served by one local vLLM.
 
 ## Run
 
@@ -49,18 +50,18 @@ ToolEnv and that state's hash.
    or at the 27 s deadline of the sample (ASR included).
 4. **Output.** The line is exactly `env.get_tool_calls()` and `env.get_state_hash()`.
 
-Optional, off in this release: a step-level vote of the three adapters in `/code/models/` (`ENSEMBLE` in
-`/code/configs/release.sh`). Each turn all three propose a call and only the majority call runs, on the same single ToolEnv.
+**Step-level vote (on in this release).** Each turn the five adapters (`ENSEMBLE` in `/code/configs/release.sh`) propose a call
+with their own prompt variant (E1P, E1P, E1D, E1, E1P); the call proposed by most adapters runs (exact match of tool and
+arguments; ties go to the LEAD adapter), on the same single ToolEnv. `max_tokens` is 640.
 
 ## Models
 
 | Model | Source | Released | Parameters |
 | --- | --- | --- | ---: |
 | Base LLM, text layers (`--language-model-only`) | Qwen/Qwen3.5-4B @ 851bf6e8, Apache-2.0 | 2026-02 | 4,205,751,296 |
-| LoRA adapter `llm-lora-p1` (served) | ours: r16, alpha 32 on attention and MLP of the text layers | 2026-11 | 32,464,896 |
-| LoRA adapters `llm-lora-e1`, `llm-lora-synth` (only used by the optional vote) | ours, same shape | 2026-11 | 2 x 32,464,896 |
-| ASR `asr-gipformer` | g-group-ai-lab/gipformer1.5-68M-rnnt, fine-tuned by us | 2026-08 | 69,650,000 |
-| **Total loaded** | | | **4.31B (LLM 4.24B < 5B; with all three adapters 4.37B < 6B)** |
+| LoRA adapters `llm-lora-p1` (= cz, LEAD), `llm-lora-cz2`, `llm-lora-cz3`, `llm-lora-e1`, `llm-lora-dx` | ours: r16, alpha 32 on attention and MLP of the text layers | 2026-11 | 5 x 32,464,896 |
+| ASR `asr-gipformer` (= gip_final_r42, noise-trained) | g-group-ai-lab/gipformer1.5-68M-rnnt, fine-tuned by us | 2026-11 | 69,650,000 |
+| **Total loaded** | | | **4.44B (LLM 4.37B < 5B; system < 6B)** |
 
 LLM context: 16,384 tokens (`--max-model-len 16384`). The image holds the base LLM because the LoRA adapters run on top of it at
 inference; the vision tower in the checkpoint is not loaded.
@@ -70,34 +71,38 @@ inference; the vision tower in the checkpoint is not loaded.
 - **Real data.** Only the organizer's TRAIN split (1,545 samples). The public and private test sets were never labelled or
   used for training, and no rule or prompt names an app that only appears in the test sets.
 - **ASR.** All 5,036 TRAIN recordings (current requests and history turns). Number labels are written the way they are spoken
-  ("2.500.000" as "hai triệu rưỡi", two and a half million); speed, noise and SpecAugment augmentation; 3 epochs, lr 2e-5.
+  ("2.500.000" as "hai triệu rưỡi", two and a half million); speed, SpecAugment, and noise augmentation (babble from other TRAIN
+  recordings, coloured noise, hum, p 0.6, SNR 3 to 25 dB, reverb 0.2); 3 epochs, lr 2e-5, seed 42.
 - **LLM (`llm-lora-p1`).** Every TRAIN sample becomes a chat trajectory: its gold calls are replayed in `ToolEnv` and must give
   the labelled results. Each sample appears twice, with the gold transcript and with the original Gipformer's transcript (real
   recognition errors on audio that ASR never trained on). 92 "recovery" trajectories add a failed search before the right one;
   the failed call carries no loss, so the model learns the recovery, not the mistake. Loss only on the model's own turns (calls,
   IDs, the decision to stop); free-text message fields (scored loosely by the metric) have weight 0.3. LoRA r16, 2 epochs,
   lr 1e-4, max length 16,384, seed 42.
-- **Synthetic data (`llm-lora-synth` only).** Apps written by us for training (`training_code/synth/`), with tasks whose gold
-  calls are replayed with the official engine. None copies a TRAIN or test app. The served adapter does not use them.
+- **Five adapters.** `e1` and `dx` use the TRAIN data above with prompt E1 / E1P; `dx` adds 2,420 distilled trajectories on TRAIN
+  samples. `cz`, `cz2`, `cz3` (seeds 3407, 4242, 777) add synthetic samples for apps whose tool schema is in the public tools
+  catalog but that have no TRAIN sample: tasks generated from the catalog schemas and checked by replaying the gold calls in our
+  own simulator, two generations (c4: 993 samples, c5: 1,399 samples plus 347 self-corrected wordings). No public-test sample,
+  audio, environment or history was used.
 
 `/code/training_code/` is the repository code: its `README.md` gives the commands that rebuild the data
 (`scripts/data/build_final_data.sh`) and retrain every checkpoint (`scripts/train/train_final.sh`), and the URLs of the base
-models and of the released checkpoints (Hugging Face `hugebenevolence/lifemate-final`, frozen after the Docker deadline).
+models and of the released checkpoints and data (Hugging Face `tkhangg0910/lifemate-p1-repro`: `llm-lora-cz*`, `llm-lora-e1`,
+`llm-lora-dx`, `asr-gipformer-r42`, `data_full_*`, `extra/c4all_*`, `extra/c5all_*`; frozen after the Docker deadline).
 
 ## Reproducibility and time
 
 - Greedy decoding (temperature 0, vLLM seed 42), one sample at a time; seed 42 in the notebook, training and data scripts.
 - Prefix caching stays on: two single-stream runs of 50 validation samples differed on 0 rows with it and 2 without.
-- Time per sample with this exact code path on the 634 public-test samples, one RTX PRO 4000 Blackwell (24 GB), single stream:
+- Time per sample with this code path on the 634 public-test samples (the run that produced the 70.03 file), one RTX PRO 6000
+  Blackwell, single stream, five-adapter vote:
 
-| 634 public samples, one stream, one RTX PRO 4000 Blackwell (24 GB) | Value |
+| 634 public samples, one stream | Value |
 | --- | ---: |
-| Model loading (vLLM start to ready) | about 45 s |
-| Mean time per sample, ASR included | 2.88 s |
-| Slowest sample | 8.71 s |
+| Mean time per sample, ASR included | 3.55 s |
+| Slowest sample | 9.34 s |
 | Samples over the 30 s limit | 0 |
-| Same final state as the submitted 61.26 file | 618 / 634 |
 
-Greedy decoding is not bit-exact across runs in vLLM: batching (the 61.26 file used four parallel streams) and prefix-cache state
+Greedy decoding is not bit-exact across runs in vLLM: batching  and prefix-cache state
 change a few low-margin choices. Two single-stream runs of the same 100 public samples agreed on 97; in the 3 others the model got
 the identical prompt and picked a different amount at one turn. The Track 1 rules average five organizer runs in that case.
