@@ -1,4 +1,4 @@
-# DIRECTIONS: hướng đã thử, đang làm, còn mở (cập nhật 14/11/2026 23:00)
+# DIRECTIONS: hướng đã thử, đang làm, còn mở (cập nhật 15/11/2026 chiều)
 
 Mục đích: không ai làm trùng. **Muốn nhận hướng nào thì điền tên vào cột Owner và commit/báo nhóm trước khi bắt đầu.**
 Mốc: ens5c4 = **67.23** public. Mọi số "val" dưới đây là trên bàn thử NOVAL (xem README mục 6). 1 điểm V-seen ≈ 2 mẫu.
@@ -98,3 +98,20 @@ kết quả theo mẫu (`colab/g6_persample.py`), cập nhật bảng này.
 | ASR vote 3 model | WER −0.3, hỏng tham số 0 → không đáng |
 | 8A lọc tham số tuỳ chọn | trượt (−0.25) |
 Bản tốt nhất hiện tại để tái lập: **ens5nr** (LEAD cn, ENS `cn2:E1P cn3:E1D e1:E1 dx:E1P`, ASR `gip_final_r42`, max_tokens 640).
+
+## F. ĐANG LÀM 15/11 chiều - 16/11 (lead + engineer, đừng nhận)
+Bối cảnh: trên V-seen, chữ chuẩn ~84 mà qua ASR ~75, tức **ASR mất ~9-10 điểm**. Lead ước ASR hoàn hảo thì public ~75-79.
+| ID | Hướng | Cổng ghi trước | Kỳ vọng public | Trạng thái |
+|---|---|---|---|---|
+| F1 | **ens5zr**: LEAD cz + cz2 + cz3 (= cx* + c5all) + e1 + dx, ASR r42 train lại | kiểm tra kỹ thuật | ~69-70 | đang train 3 account, nộp khi xong |
+| F2 | **A. LoRA sửa transcript trên Qwen**: đầu vào transcript ASR + cụm tên trong ngữ cảnh + tên app, đầu ra audio_text; data 4274 cặp cross-fit TRAIN; sửa > 20% số từ thì giữ bản gốc | A0 CPU: ≥ 25% lỗi hỏng tham số gỡ được; A1: mẫu hỏng tham số giảm ≥ 3/seed, WER −8% rel; A2: T5 2 seed TB ≥ +1.0, ròng ≥ +4 | 0 đến +1.2 | A0 chờ chạy |
+| F3 | **B. Gipformer data kỹ**: gom kiểu viết từ mượn trong audio_text, lặp ×3 câu có từ mượn / tên nước ngoài / dãy số, công thức nhiễu r42 | B1: hỏng tham số giảm ≥ 2, WER sạch ≤ +0.1, WER từ mượn và tên −15% rel; B2: T5 TB ≥ +1.0, ròng ≥ +3 | 0 đến +1.0 | rà nhãn CPU chờ chạy |
+| F4 | Lọc nhiễu **GTCRN** của sherpa-onnx (48K tham số, CPU) trước Gipformer | đo trên bàn thử nhiễu 20/10/5 dB, không hại sạch; lead duyệt | chưa ước | đề xuất, chưa duyệt |
+
+Lượt nộp sau ens5zr: chỉ nộp thành phần đã qua cổng, nền là bản điểm cao nhất; mốc cắt 02:00 16/11.
+
+Đã loại, đừng làm: đưa N-best cho agent (phải train lại mọi ghế, trần thấp); ghép PhoWhisper-medium (0.77B, phải tự fine-tune, không kịp);
+PhoWhisper-large (1.55B, tổng 6.43B > 6B); mỗi ghế đọc ASR seed khác (= bỏ phiếu, vòng 4 cho 0); TTS sinh lỗi ASR (v4 âm).
+
+Tra cứu web 15/11: không có lời giải công khai LifeMate, không có data / model sửa lỗi ASR tiếng Việt sẵn. Cơ sở cho F2: HyPoradise
+(arXiv 2309.15701), DARAG (arXiv 2410.13198, đưa thực thể vào đầu vào). Corpus ngoài phần lớn NC (VIVOS, viVoice, PhoAudiobook); FOSD cho thương mại.
