@@ -24,8 +24,10 @@ ROOT = PROJECT / "data/train+public_test"
 _rec = None
 
 
-def _init(model_dir: str, threads: int, method: str, beam: int, hotwords: str | None = None, score: float = 1.5, per_stream: bool = False) -> None:
-    global _rec
+def _init(model_dir: str, threads: int, method: str, beam: int, hotwords: str | None = None, score: float = 1.5, per_stream: bool = False,
+          root: str | None = None) -> None:
+    global _rec, ROOT
+    ROOT = Path(root) if root else ROOT
     import sherpa_onnx
     m = Path(model_dir)
     _rec = sherpa_onnx.OfflineRecognizer.from_transducer(
@@ -62,9 +64,10 @@ def main() -> None:
     ap.add_argument("--hotwords", type=Path)
     ap.add_argument("--hotwords-score", type=float, default=1.5)
     ap.add_argument("--ids", type=Path, help="only these sample ids")
+    ap.add_argument("--root", type=Path, default=ROOT, help="data root with <split>/<split>.jsonl and audio (noisy bench copies)")
     ap.add_argument("--context-hotwords", action="store_true", help="per-sample hotwords from the user profile and history tool data")
     a = ap.parse_args()
-    rows = list(items(ROOT, a.split))
+    rows = list(items(a.root, a.split))
     if a.ids:
         keep = set(json.loads(a.ids.read_text()))
         rows = [r for r in rows if r["id"] in keep]
@@ -73,10 +76,10 @@ def main() -> None:
     a.output_dir.mkdir(parents=True, exist_ok=False)
     model = str(a.model_dir.resolve())
     (a.output_dir / "run_config.json").write_text(json.dumps({
-        "split": a.split, "model_name": "gipformer", "model": model, "device": "cpu", "method": a.method, "beam": a.beam, "hotwords": str(a.hotwords) if a.hotwords else None, "hotwords_score": a.hotwords_score,
+        "split": a.split, "root": str(a.root), "model_name": "gipformer", "model": model, "device": "cpu", "method": a.method, "beam": a.beam, "hotwords": str(a.hotwords) if a.hotwords else None, "hotwords_score": a.hotwords_score,
         "context_hotwords": a.context_hotwords, "sample_ids": [r["id"] for r in rows], "current_audio": len(rows), "history_audio": len(jobs) - len(rows), "no_gold_used": True}, indent=2) + "\n")
     done = 0
-    with ProcessPoolExecutor(a.workers, initializer=_init, initargs=(model, a.threads, a.method, a.beam, str(a.hotwords) if a.hotwords else None, a.hotwords_score, a.context_hotwords)) as pool, \
+    with ProcessPoolExecutor(a.workers, initializer=_init, initargs=(model, a.threads, a.method, a.beam, str(a.hotwords) if a.hotwords else None, a.hotwords_score, a.context_hotwords, str(a.root))) as pool, \
             (a.output_dir / "asr_outputs.jsonl").open("w", encoding="utf-8") as out:
         for row in pool.map(_decode, jobs, chunksize=8):
             out.write(json.dumps({**row, "model": model}, ensure_ascii=False) + "\n")

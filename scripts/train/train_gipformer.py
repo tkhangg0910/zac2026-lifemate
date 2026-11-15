@@ -75,11 +75,17 @@ def main() -> None:
                         "no held-out check, dev loss is a monitor only and the last checkpoint becomes best.pt")
     parser.add_argument("--extra-train", type=Path, help="extra rows {audio_path, label}: TTS audio (outputs/asr_tts), labels already spelled")
     parser.add_argument("--augment", action="store_true", help="train-time speed perturbation, additive noise and SpecAugment (dev loss stays clean)")
+    parser.add_argument("--noise-p", type=float, default=0.0, help="ASR v5: with --augment, probability of babble/colored/hum noise from the "
+                        "TRAIN noise pool (scripts/train/noise_bench.py), replacing the white-noise branch; 0 keeps the old recipe")
+    parser.add_argument("--noise-snr", type=float, nargs=2, default=[3.0, 25.0], metavar=("LO", "HI"), help="SNR range in dB for --noise-p")
+    parser.add_argument("--noise-reverb", type=float, default=0.2, help="reverb probability when --noise-p > 0")
     parser.add_argument("--seed", type=int, default=42, help="torch/random seed (ensemble of ASR seeds)")
     parser.add_argument("--smoke-only", action="store_true", help="one forward/backward pass; do not update weights or save checkpoints")
     args = parser.parse_args()
     if any(x < 1 for x in (args.epochs, args.max_train_audio, args.max_dev_audio, args.eval_every, args.patience)):
         parser.error("epochs, data limits, eval interval and patience must be positive")
+    if args.noise_p and not (args.augment and 0 < args.noise_p <= 1 and args.noise_snr[0] <= args.noise_snr[1]):
+        parser.error("--noise-p needs --augment, a probability in (0, 1] and LO <= HI")
     if not 0 < args.learning_rate <= 1e-4:
         parser.error("use a learning rate between 0 and 1e-4")
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
@@ -159,11 +165,22 @@ def main() -> None:
     fbank = kaldifeat.Fbank(opts)
     root = PROJECT / "data/train+public_test/train"
     aug_rng = random.Random(1234)
+    noise_files: list[Path] = []
+    if args.noise_p:
+        import numpy as np
+        import noise_bench
+        train_pool, eval_pool = noise_bench.pools(root, frozen)
+        noise_files = train_pool + eval_pool if args.final else train_pool  # the EVAL pool is bench-only until the final model
+        print(f"noise aug: p={args.noise_p} snr={args.noise_snr} reverb={args.noise_reverb} files={len(noise_files)}", flush=True)
 
     def augment_wave(samples: torch.Tensor, tts: bool = False) -> torch.Tensor:
         speed = aug_rng.choice([0.9, 1.0, 1.1])
         if speed != 1.0:   # Kaldi-style speed perturbation: resample and read back at 16 kHz (tempo and pitch change together)
             samples = torchaudio.functional.resample(samples, 16000, int(round(16000 / speed)))
+        if noise_files and not tts:   # ASR v5: babble/colored/hum + reverb on CPU, same RNG stream as the rest of augmentation
+            x = noise_bench.augment(samples.cpu().numpy(), np.random.default_rng(aug_rng.getrandbits(64)), noise_files,
+                                    args.noise_p, tuple(args.noise_snr), args.noise_reverb)
+            return torch.from_numpy(x).to(samples.device)
         if aug_rng.random() < (0.8 if tts else 0.3):   # TTS audio is studio-clean; TRAIN audio carries noise
             snr = aug_rng.uniform(10, 25) if tts else aug_rng.uniform(15, 30)
             rms = samples.pow(2).mean().sqrt().clamp_min(1e-5)
@@ -243,7 +260,8 @@ def main() -> None:
               "max_train_audio": len(train), "max_dev_audio": len(dev), "eval_every": args.eval_every,
               "patience": args.patience, "trainable_parameters": sum(p.numel() for p in trainable),
               "target_normalization": "upper case, no punctuation, digit spans spelled from the original Gipformer transcript, model tone style; unresolved and unknown-BPE rows skipped",
-              "train_all": args.train_all, "accum": args.accum, "targets": args.targets, "augment": args.augment,
+              "train_all": args.train_all, "accum": args.accum, "targets": args.targets, "augment": args.augment, "seed": args.seed,
+              "noise_p": args.noise_p, "noise_snr": args.noise_snr, "noise_reverb": args.noise_reverb, "noise_files": len(noise_files),
               "skipped_train_audio": skipped_train, "skipped_dev_audio": skipped_dev,
               "extra_train": str(args.extra_train) if args.extra_train else None, "tts_rows": n_tts}
     (args.output_dir / "config.json").write_text(json.dumps(config, indent=2) + "\n")

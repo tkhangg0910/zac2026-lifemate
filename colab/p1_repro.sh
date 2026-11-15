@@ -319,10 +319,11 @@ print('số dòng',len(ids),'id trùng',len(ids)-len(set(ids))); assert len(ids)
   hf up $O submissions/$NAME && echo "PREDICT_DONE $NAME"
 }
 
-asrfinal() {  # SEED=<n>: ASR bản cuối (công thức final, có audio val) khác seed, rồi cache transcript public_test; SEED=0: ASR final hiện có
-  local S=${SEED:?} M C
-  M=models/gip_final_s$S; C=outputs/asr/gip_final_s${S}_pub; [ "$S" = 0 ] && M=models/gipformer-lm-final
-  [ -s $C/asr_outputs.jsonl ] && { hf up $C asr_pub/gip_final_s$S; echo "ASRFINAL_DONE $S"; return 0; }
+asrfinal() {  # SEED=<n> [NOISE=1 NP NSNR]: ASR bản cuối (công thức final, có audio val) khác seed, rồi cache transcript public_test; SEED=0: ASR final hiện có
+  local S=${SEED:?} M C K=s nz=""
+  [ "${NOISE:-0}" = 1 ] && { K=r; nz="--noise-p ${NP:-0.6} --noise-snr ${NSNR:-3 25}"; }  # ens5nr: SEED=42 NOISE=1 -> gip_final_r42
+  M=models/gip_final_$K$S; C=outputs/asr/gip_final_$K${S}_pub; [ "$S" = 0 ] && M=models/gipformer-lm-final
+  [ -s $C/asr_outputs.jsonl ] && { hf up $C asr_pub/gip_final_$K$S; echo "ASRFINAL_DONE $K$S"; return 0; }
   kit 1 && gip || return 1
   [ -x .venv-asr/bin/python ] || { sed -i "s#uv venv .venv-asr#uv venv $V/asr#; s#\.venv-asr/bin/python#$V/asr/bin/python#g" scripts/setup/setup_asr_env.sh
     bash scripts/setup/setup_asr_env.sh && ln -sfn $V/asr $R/.venv-asr; } || return 1
@@ -334,14 +335,14 @@ asrfinal() {  # SEED=<n>: ASR bản cuối (công thức final, có audio val) k
     [ -s outputs/asr/gipformer_train/asr_outputs.jsonl ] || { [ "$(hf down asr_cache/gipformer_train/ outputs/asr/_hf)" = 1 ] &&
       mkdir -p outputs/asr/gipformer_train && cp outputs/asr/_hf/asr_cache/gipformer_train/* outputs/asr/gipformer_train/; } || return 1
     ( flock 9; [ -f outputs/asr_sft/asr_full/train.jsonl ] || .venv-asr/bin/python scripts/data/prepare_gipformer_sft.py --output-dir outputs/asr_sft/asr_full --final ) 9>$W/asrdata.lock || return 1
-    [ -f outputs/asr_sft/gip_final_s$S/best.pt ] || .venv-asr/bin/python scripts/train/train_gipformer.py --data-dir outputs/asr_sft/asr_full --output-dir outputs/asr_sft/gip_final_s$S \
-      --physical-gpu 0 --epochs 3 --learning-rate 2e-5 --train-all --accum 4 --targets v3 --augment --final --seed $S \
+    [ -f outputs/asr_sft/gip_final_$K$S/best.pt ] || .venv-asr/bin/python scripts/train/train_gipformer.py --data-dir outputs/asr_sft/asr_full --output-dir outputs/asr_sft/gip_final_$K$S \
+      --physical-gpu 0 --epochs 3 --learning-rate 2e-5 --train-all --accum 4 --targets v3 --augment --final --seed $S $nz \
       --hyp-cache outputs/asr/gipformer_train/asr_outputs.jsonl --eval-every 2000 --patience 99 --max-dev-audio 300 || return 1
-    [ -f $M/encoder.onnx ] || .venv-asr/bin/python scripts/train/export_gipformer.py --best outputs/asr_sft/gip_final_s$S/best.pt --output-dir $M || return 1
-    hf up $M asr-gipformer-s$S
+    [ -f $M/encoder.onnx ] || .venv-asr/bin/python scripts/train/export_gipformer.py --best outputs/asr_sft/gip_final_$K$S/best.pt --output-dir $M || return 1
+    hf up $M asr-gipformer-$K$S || return 1
   fi
   python scripts/infer/asr_cache.py --split public_test --model-dir $M --output-dir $C --workers 8 | tail -2 || return 1
-  hf up $C asr_pub/gip_final_s$S && echo "ASRFINAL_DONE $S"
+  hf up $C asr_pub/gip_final_$K$S && echo "ASRFINAL_DONE $K$S"
 }
 
 vasr() {  # V-seen với transcript ASR có sẵn trên HF: ASRC=<tiền tố HF chứa asr_outputs.jsonl> VTAG=<tên> M=<lead> [ENS=...]
@@ -380,8 +381,9 @@ val() {  # M=<member> ở ghế p1: V-seen = 200 câu val transcript chuẩn; V-
   member && kit 0 && qwen || return 1
   [ -f data/train+public_test/VERSION ] || echo "release: v3.2.0" > data/train+public_test/VERSION  # cli ghi VERSION vào run_config; tar kit không có
   venv infer uv pip install -q --python $V/infer/bin/python -e "$R[infer]" || return 1
-  for f in vnew_gold.tar vnew_asr.tar; do [ "$(hf down extra/$f outputs/_hf)" = 1 ] || return 1; done
-  rm -rf $W/vnew && mkdir -p $W/vnew && for v in gold asr; do mkdir -p $W/vnew/$v && tar -xf outputs/_hf/extra/vnew_$v.tar -C $W/vnew/$v; done
+  local VN=${VNEW:-vnew}  # VNEW=vnew2: holdout c4 thế hệ 2 (c5)
+  for f in ${VN}_gold.tar ${VN}_asr.tar; do [ "$(hf down extra/$f outputs/_hf)" = 1 ] || return 1; done
+  rm -rf $W/vnew && mkdir -p $W/vnew && for v in gold asr; do mkdir -p $W/vnew/$v && tar -xf outputs/_hf/extra/${VN}_$v.tar -C $W/vnew/$v; done
   rm -rf outputs/release/lifemate-final && mkdir -p outputs/release/lifemate-final
   cp -rL outputs/sft/q35_full_$M/adapter outputs/release/lifemate-final/llm-lora-p1
   git checkout -q -- configs/release.sh

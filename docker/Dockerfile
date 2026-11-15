@@ -1,6 +1,6 @@
 # LifeMate private-test image, laid out as the organizers' guide asks (Docker_Guide_ZAC2026_LifeMate.pdf):
 #   /code/predict.sh  /code/flags.sh  /code/README.md  /code/requirements.txt  /code/src/lifemate (inference code)
-#   /code/models/{llm_base,llm-lora-p1 (= cx),llm-lora-cx2,llm-lora-cx3,llm-lora-e1,llm-lora-dx,asr-gipformer}  (ens5c4)  /code/predict_notebook.ipynb  /code/start_jupyter.sh
+#   /code/models/{llm_base,llm-lora-p1 (= cn),llm-lora-cn2,llm-lora-cn3,llm-lora-e1,llm-lora-dx,asr-gipformer}  (ens5nr)  /code/predict_notebook.ipynb  /code/start_jupyter.sh
 #   /code/training_code
 #   /code/configs/release.sh (model and agent settings shared with local runs; sourced by flags.sh)
 # Build with docker/build.sh after scripts/get_weights.sh: it streams a context with the symlinks

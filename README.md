@@ -1,9 +1,9 @@
-# LifeMate best baseline: ens5c4 (public 67.23)
+# LifeMate best baseline: ens5nr (public 68.40)
 
 Zalo AI Challenge 2026, Track 1 (LifeMate). Đầu vào: yêu cầu nói tiếng Việt (audio) + ngữ cảnh (hồ sơ, lịch sử, app đã cài).
 Đầu ra: chuỗi tool call chạy trên ToolEnv mô phỏng của mẫu. Chấm: state hash là cổng, rồi F1 của call.
 
-Repo này đóng gói bản tốt nhất của team trên public (**ens5c4 = 67.23**) để mọi người clone về là chạy lại / train lại được.
+Repo này đóng gói bản tốt nhất của team trên public (**ens5nr = 68.40**, nộp 15/11) để mọi người clone về là chạy lại / train lại được.
 Code gốc: [Datyth/ZaloAI-Challenge-lifemate](https://github.com/Datyth/ZaloAI-Challenge-lifemate) @ `6ef76e0` (MIT, xem `LICENSE`),
 cộng các bản vá của team (liệt kê ở cuối). Repo không chứa data BTC, trọng số hay token.
 
@@ -16,22 +16,27 @@ audio --(Gipformer 68M RNN-T fine-tune, sherpa-onnx, CPU)--> transcript (viết 
       --> submission.jsonl (id, tool_calls, state_hash, time)
 ```
 
-### Cấu hình ens5c4 (chính xác như file đã nộp)
+### Cấu hình ens5nr (chính xác như file đã nộp)
 
 | Thành phần | Giá trị |
 |---|---|
-| LLM gốc | Qwen3.5-4B (`Qwen/Qwen3.5-4B` rev `851bf6e8`), vLLM 0.32.0, `--language-model-only`, non-thinking, greedy (temperature 0, seed 42), **max_tokens 512**, context 16k |
+| LLM gốc | Qwen3.5-4B (`Qwen/Qwen3.5-4B` rev `851bf6e8`), vLLM 0.32.0, `--language-model-only`, non-thinking, greedy (temperature 0, seed 42), **max_tokens 640**, context 16k |
 | LoRA | r16, 2 epoch, lr 1e-4, bf16, trọng số chữ tự do 0.3 (`--fuzzy-weight 0.3`) |
 | Bỏ phiếu | từng bước, luật `flat` (so nguyên chuỗi tool + tham số; hoà → ghế đứng trước). `LIFEMATE_VOTE` không đặt |
-| Ghế 1 (LEAD, phá hoà) | `cx`, prompt E1P (thư mục `llm-lora-p1`) |
-| Ghế 2-5 | `cx2:E1P`, `cx3:E1D`, `e1:E1`, `dx:E1P` |
-| ASR | Gipformer "final" (HF `asr-gipformer`), **hotword TẮT** |
+| Ghế 1 (LEAD, phá hoà) | `cn`, prompt E1P (thư mục `llm-lora-p1`) |
+| Ghế 2-5 | `cn2:E1P`, `cn3:E1D`, `e1:E1`, `dx:E1P` |
+| ASR | Gipformer final **train có nhiễu** `gip_final_r42` (seed 42, nhiễu p 0.6, SNR 3-25 dB, vang 0.2), **hotword TẮT** |
 | Cấu hình | `configs/release.sh` (Docker và chạy local cùng đọc file này) |
+
+**ONNX của ASR r42 chưa có trên HF**, chỉ có transcript public (`asr_pub/gip_final_r42`). `get_weights.sh` tải ASR final cũ
+(`asr-gipformer`, cấu hình ens5n 67.65). Muốn đúng ens5nr thì train lại: `SEED=42 NOISE=1 bash colab/p1_repro.sh asrfinal`
+(khoảng 1.5 giờ GPU, không tất định nên có thể lệch nhẹ), rồi chép `models/gip_final_r42` đè vào `asr-gipformer`.
 
 Công thức từng adapter:
 
 | Adapter | Data | Prompt | Seed |
 |---|---|---|---|
+| `cn`, `cn2`, `cn3` | = `cx`, `cx2`, `cx3` + dòng ghi chú `Tính: <phép tính> = <giá trị>` trước call ghi (DeepSeek, 493 mẫu TRAIN, `colab/notes_gen.py` + `colab/add_notes.py`; 200 câu val không có ghi chú). Data có sẵn ở HF `data_full_cn*` | như cx* | như cx* |
 | `cx` | data p1 (toàn TRAIN + 200 val, 2 bản transcript chuẩn / Gipformer gốc, recovery ×2) + `c4all_e1p.jsonl` | E1P | 3407 |
 | `cx2` | data `dx` + `c4all_e1p.jsonl` | E1P | 4242 |
 | `cx3` | data `d1` (E1D + recovery) + `c4all_e1d.jsonl` | E1D | 777 |
@@ -48,15 +53,17 @@ mẫu 2 bản (gold, kiểu ASR). Tham số: 5 adapter = **4.884B** (< 5B cho LL
 | p1 (1 adapter, tái lập Datyth) | 60.62 | |
 | ens3 (p1 + e1 + dx) | 63.07 | |
 | ens5 (+ d1 + dx2) | 64.70 | |
-| **ens5c4** | **67.23** | 3/5 ghế biết c4; molab (1 GPU, một luồng) TB **3.49 s**, max **9.14 s** / mẫu; 634 dòng, rỗng 37, hỏi lại 14.4% |
+| ens5c4 (cx, cx2, cx3, e1, dx) | 67.23 | 3/5 ghế biết c4; molab TB 3.49 s, max 9.14 s / mẫu |
 | ens7 (7 ghế) | 66.91 | không hơn, xem DIRECTIONS.md |
+| ens5n (cx* → cn*, max_tokens 640) | 67.65 | ghi chú `Tính:`; TB 3.68 s, max 12.69 s |
+| **ens5nr** (ens5n + ASR r42) | **68.40** | ASR train nhiễu; TB 3.69 s, max 8.59 s; 634 dòng, rỗng 35, hỏi lại 14.0% |
 
 Chạy lại không trùng từng bit (vLLM greedy vẫn lệch theo batch / prefix cache): ensemble lệch khoảng ±0.3, một member khoảng ±2 trên 200 câu val.
 
 ## 2. Lấy trọng số
 
-Trọng số nằm ở repo HF **private** `tkhangg0910/lifemate-p1-repro` (thư mục `llm-lora-cx`, `llm-lora-cx2`, `llm-lora-cx3`,
-`llm-lora-e1`, `llm-lora-dx`, `asr-gipformer`; data SFT ở `extra/*.jsonl` và `data_full_{vc,cx,cx2,cx3}/`; data của member khác đã xoá để tiết kiệm chỗ, dựng lại bằng lệnh dưới). Cần quyền đọc: **hỏi chủ repo**
+Trọng số nằm ở repo HF **private** `tkhangg0910/lifemate-p1-repro` (thư mục `llm-lora-cn`, `llm-lora-cn2`, `llm-lora-cn3`,
+`llm-lora-e1`, `llm-lora-dx`, `asr-gipformer`; bản cũ `llm-lora-cx*` vẫn còn; data SFT ở `extra/*.jsonl` và `data_full_{vc,vn,cx*,cn*}/`; data của member khác đã xoá để tiết kiệm chỗ, dựng lại bằng lệnh dưới). Cần quyền đọc: **hỏi chủ repo**
 thêm tài khoản HF của bạn, rồi tạo token đọc của chính bạn.
 
 ```bash
@@ -74,8 +81,8 @@ Data BTC (kit `train+public_test`) tự tải theo luật cuộc thi, đặt ở
 ```bash
 uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -e ".[infer]"
 GPU_MEM=0.85 bash scripts/infer/serve.sh                      # terminal 1: vLLM + 5 adapter của configs/release.sh
-bash scripts/infer/docker_local.sh public_test outputs/pub_ens5c4   # terminal 2: đúng đường chạy của Docker
-.venv/bin/python scripts/infer/compare_submissions.py outputs/pub_ens5c4/submission.jsonl <file khác>   # so 2 file
+bash scripts/infer/docker_local.sh public_test outputs/pub_ens5nr   # terminal 2: đúng đường chạy của Docker
+.venv/bin/python scripts/infer/compare_submissions.py outputs/pub_ens5nr/submission.jsonl <file khác>   # so 2 file
 ```
 
 Một adapter (để đo một member): `ENSEMBLE="" bash scripts/infer/serve.sh` và `ENSEMBLE="" bash scripts/infer/docker_local.sh ...`.
@@ -86,7 +93,8 @@ Script tự tải những gì đã có trên HF (adapter, data, cache ASR), thi�
 
 ```bash
 export HF_TOKEN=... W=/marimo            # W = thư mục làm việc (molab: /marimo)
-LEAD=cx ENS='cx2:E1P cx3:E1D e1:E1 dx:E1P' NAME=ens5c4 bash colab/p1_repro.sh predict
+SEED=42 NOISE=1 bash colab/p1_repro.sh asrfinal          # ASR r42 (bỏ qua nếu đã có models/gip_final_r42)
+ASR_SRC=models/gip_final_r42 LEAD=cn ENS='cn2:E1P cn3:E1D e1:E1 dx:E1P' NAME=ens5nr bash colab/p1_repro.sh predict
 ```
 
 `predict` dựng `outputs/release/lifemate-final`, ghi ENS vào `configs/release.sh` (rồi `git checkout` lại ở lần sau), chạy vLLM +
@@ -95,7 +103,7 @@ LEAD=cx ENS='cx2:E1P cx3:E1D e1:E1 dx:E1P' NAME=ens5c4 bash colab/p1_repro.sh pr
 
 ## 4. Docker (nộp private test)
 
-Máy chấm: A30 24 GB, giới hạn **30 s / mẫu** (gồm ASR), LLM < 5B (ens5c4: 4.884B). Cần Linux + Docker + NVIDIA runtime.
+Máy chấm: A30 24 GB, giới hạn **30 s / mẫu** (gồm ASR), LLM < 5B (ens5nr: 4.884B). Cần Linux + Docker + NVIDIA runtime.
 
 ```bash
 HF_TOKEN=... bash scripts/get_weights.sh
@@ -121,7 +129,14 @@ M=cx3 BASE=d1  SEED=777  EXTRA=c4all_e1d.jsonl       bash colab/p1_repro.sh memb
 M=e1 ORCH=E1 REC=0 SEED=1234 bash colab/p1_repro.sh member
 M=dx ORCH=E1P SEED=2026 EXTRA=dx_distill.jsonl bash colab/p1_repro.sh member
 M=d1 ORCH=E1D REC=1 SEED=777 bash colab/p1_repro.sh member   # chỉ cần làm BASE cho cx3
+M=cn  ORCH=E1P REC=1 SEED=3407 bash colab/p1_repro.sh member   # cn*: dùng lại data_full_cn* trên HF (= cx* + ghi chú Tính:)
+M=cn2 SEED=4242 bash colab/p1_repro.sh member
+M=cn3 ORCH=E1D SEED=777 bash colab/p1_repro.sh member
+SEED=42 NOISE=1 bash colab/p1_repro.sh asrfinal              # ASR final train nhiễu (cần scripts/train/noise_bench.py)
 ```
+
+Dựng lại ghi chú `Tính:` từ đầu (chỉ gửi mẫu TRAIN không thuộc val lên DeepSeek, `LLM_API_KEY` trong env):
+`colab/calc_label.py` gắn nhãn mẫu cần tính, `colab/notes_gen.py` sinh ghi chú, `colab/add_notes.py <train nguồn> <notes> <train đích>`.
 
 Biến của `member`: `ORCH` (E1 / E1D / E1P), `REC=0|1` (recovery ×2), `SEED`, `NOVAL=1` (bỏ 200 câu val để đo sạch),
 `BASE=<member>` (lấy data của member đó), `EXTRA="<file trong HF extra/> ..."` (nối thêm). Checkpoint backup lên HF `ckpt_<M>/`
@@ -155,7 +170,7 @@ Bài học: G5 +1.13 trên val ASR mà public −0.32, nên +1 trên 200 câu ch
 - Không đo thời gian trên T4 (1 adapter đã chạm deadline 27 s); thời gian tham chiếu là molab một mình trên 1 GPU.
 - Tất định: greedy vẫn lệch ±0.3 (ensemble) / ±2 (một member); không chọn cấu hình theo 1 lần chạy.
 - `VLLM_USE_FLASHINFER_SAMPLER=0` trên molab (sampler FlashInfer cần build JIT).
-- `max_tokens` của bản này là **512**. Bản 640 chỉ dành cho member có ghi chú `Tính:` (vòng 7), không dùng cho ens5c4.
+- `max_tokens` của bản này là **640** (chỗ cho dòng `Tính:`). Tái lập ens5c4 thì đổi về 512 trong `src/lifemate/llm.py`.
 - HF private có hạn mức dung lượng; không xoá gì trên HF khi chưa hỏi chủ repo.
 
 ## 8. Bố cục và bản vá so với Datyth @6ef76e0
@@ -163,16 +178,18 @@ Bài học: G5 +1.13 trên val ASR mà public −0.32, nên +1 trên 200 câu ch
 ```
 src/lifemate/        agent, ensemble, asr, llm, toolenv, docker_predict ...
 scripts/             data/ (prepare_agent_sft, inject_recovery, prepare_gipformer_sft), train/, infer/, setup/, get_weights.sh
-colab/               p1_repro.sh (driver molab), distill_e1p.py, vnew_score.py, g6_persample.py, add_notes.py
-configs/release.sh   cấu hình ens5c4;  configs/splits/validation_ids.json
+colab/               p1_repro.sh (driver molab), distill_e1p.py, vnew_score.py, g6_persample.py, calc_label.py, notes_gen.py, add_notes.py
+configs/release.sh   cấu hình ens5nr;  configs/splits/validation_ids.json
 docker/              Dockerfile, build.sh, predict.sh, flags.sh
 analysis/            score.py (chấm), noise_analysis.py, hotword_eval.py
 ```
 
 - `src/lifemate/ensemble.py`: tách hàm `vote`, thêm `LIFEMATE_VOTE=2stage` (mặc định `flat` = hành vi cũ) + tự kiểm assert.
 - `src/lifemate/asr.py`, `docker_predict.py`: hotword ngữ cảnh qua `LIFEMATE_HOTWORDS_SCORE` (mặc định tắt).
-- `scripts/train/train_gipformer.py`: thêm `--seed`.
-- `configs/release.sh`: ENSEMBLE = ens5c4 (ghi đè được bằng biến môi trường `ENSEMBLE`); `docker/flags.sh`: `--max-num-seqs 8`;
+- `scripts/train/train_gipformer.py`: thêm `--seed`, `--noise-p/--noise-snr/--noise-reverb` (nhiễu babble/màu/hum + vang từ pool TRAIN,
+  `scripts/train/noise_bench.py`); `scripts/infer/asr_cache.py`: thêm `--root` (bàn thử nhiễu).
+- `src/lifemate/llm.py`: `max_tokens` 640.
+- `configs/release.sh`: ENSEMBLE = ens5nr (ghi đè được bằng biến môi trường `ENSEMBLE`); `docker/flags.sh`: `--max-num-seqs 8`;
   `docker/build.sh`: kiểm đủ mọi adapter; `colab/p1_repro.sh`: chạy ngay trong repo này thay vì clone Datyth.
 
 Hướng đã thử / đang làm / còn mở: **DIRECTIONS.md**.

@@ -41,7 +41,7 @@ class LocalChat:
             "tool_choice": "auto",
             "temperature": 0,
             "seed": 42,
-            "max_tokens": 512,
+            "max_tokens": 640,   # 512 + chỗ cho dòng ghi chú `Tính: ...` trước call ghi (member vn/cn*, vòng 7)
         }
         # Extra request fields for other base models, e.g. LIFEMATE_LLM_EXTRA='{"chat_template_kwargs": {"enable_thinking": false}}'
         payload.update(json.loads(os.environ.get("LIFEMATE_LLM_EXTRA", "{}")))
