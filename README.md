@@ -44,7 +44,7 @@ Công thức từng adapter:
 | `dx` | data p1 + 2420 dòng distill / askread của team, đổi sang E1P bằng `colab/distill_e1p.py` | E1P | `ORCH=E1P SEED=2026` + `extra/dx_distill.jsonl` (2420 dòng; adapter có sẵn `llm-lora-dx`) |
 
 `c4all_*` = 993 mẫu tổng hợp cho **11 app chỉ có ở public** (sinh từ catalog public + simulator, không dùng mẫu / env public), mỗi
-mẫu 2 bản (gold, kiểu ASR). Tham số: 5 adapter = **4.884B** (< 5B cho LLM); + ASR 0.068B.
+mẫu 2 bản (gold, kiểu ASR). Tham số: Qwen3.5-4B phần ngôn ngữ 4.66B + 0.032B mỗi LoRA r16; 5 adapter = **4.82B** (< 5B cho LLM); + ASR 0.068B.
 
 ### Kết quả
 
@@ -103,7 +103,7 @@ ASR_SRC=models/gip_final_r42 LEAD=cn ENS='cn2:E1P cn3:E1D e1:E1 dx:E1P' NAME=ens
 
 ## 4. Docker (nộp private test)
 
-Máy chấm: A30 24 GB, giới hạn **30 s / mẫu** (gồm ASR), LLM < 5B (ens5nr: 4.884B). Cần Linux + Docker + NVIDIA runtime.
+Máy chấm: A30 24 GB, giới hạn **30 s / mẫu** (gồm ASR), LLM < 5B (ens5nr: 4.82B). Cần Linux + Docker + NVIDIA runtime.
 
 ```bash
 HF_TOKEN=... bash scripts/get_weights.sh
