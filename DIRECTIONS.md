@@ -103,7 +103,7 @@ Bản tốt nhất hiện tại để tái lập: **ens5nr** (LEAD cn, ENS `cn2:
 Bối cảnh: trên V-seen, chữ chuẩn ~84 mà qua ASR ~75, tức **ASR mất ~9-10 điểm**. Lead ước ASR hoàn hảo thì public ~75-79.
 | ID | Hướng | Cổng ghi trước | Kỳ vọng public | Trạng thái |
 |---|---|---|---|---|
-| F1 | **ens5zr**: LEAD cz + cz2 + cz3 (= cx* + c5all) + e1 + dx, ASR r42 train lại | kiểm tra kỹ thuật | ~69-70 | đang train 3 account, nộp khi xong |
+| F1 | **ens5zr**: LEAD cz + cz2 + cz3 (= cx* + c5all) + e1 + dx, ASR r42 train lại | kiểm tra kỹ thuật | ~69-70 | **public 70.03** (+1.63 so với ens5nr), bản tốt nhất; c5 có lợi trên public dù trượt G10 |
 | F2 | **A. LoRA sửa transcript trên Qwen**: đầu vào transcript ASR + cụm tên trong ngữ cảnh + tên app, đầu ra audio_text; data 4274 cặp cross-fit TRAIN; sửa > 20% số từ thì giữ bản gốc | A0 CPU: ≥ 25% lỗi hỏng tham số gỡ được; A1: mẫu hỏng tham số giảm ≥ 3/seed, WER −8% rel; A2: T5 2 seed TB ≥ +1.0, ròng ≥ +4 | 0 đến +1.2 | **A0 TRƯỢT**: 192 lỗi hỏng tham số lượt cuối, gỡ được 11.5% (ngữ cảnh 17, top-50 cặp 5); top cặp nhầm là từ đệm/phương ngữ; không train. `finetune/colab/asr_a0.py` (repo làm việc) |
 | F3 | **B. Gipformer data kỹ**: gom kiểu viết từ mượn trong audio_text, lặp ×3 câu có từ mượn / tên nước ngoài / dãy số, công thức nhiễu r42 | B1: hỏng tham số giảm ≥ 2, WER sạch ≤ +0.1, WER từ mượn và tên −15% rel; B2: T5 TB ≥ +1.0, ròng ≥ +3 | 0 đến +1.0 | **data sẵn, tín hiệu yếu**: nhãn đã sạch, chỉ gom tivi/ti vi, gara/garage (9 câu); câu có từ mượn WER 10.8% vs 6.6%; từ mượn + tên ngoại chỉ ~30/192 lỗi hỏng tham số; câu số WER 4.7% nên không cần lặp. Chưa train; nếu làm thì chỉ lặp câu từ mượn |
 | F4 | Lọc nhiễu **GTCRN** của sherpa-onnx (48K tham số, CPU) trước Gipformer | đo trên bàn thử nhiễu 20/10/5 dB, không hại sạch; lead duyệt | chưa ước | **TRƯỢT, bỏ**: ASR NOVAL r33 beam 4, WER không lọc / có lọc: sạch 9.7/11.2, 20 dB 12.2/15.2, 10 dB 15.3/22.0, 5 dB 20.2/30.4; lọc có điều kiện cũng không lợi |
@@ -115,3 +115,6 @@ PhoWhisper-large (1.55B; đếm Qwen cả checkpoint 4.66B thì vượt 6B kể 
 
 Tra cứu web 15/11: không có lời giải công khai LifeMate, không có data / model sửa lỗi ASR tiếng Việt sẵn. Cơ sở cho F2: HyPoradise
 (arXiv 2309.15701), DARAG (arXiv 2410.13198, đưa thực thể vào đầu vào). Corpus ngoài phần lớn NC (VIVOS, viVoice, PhoAudiobook); FOSD cho thương mại.
+
+Bản tốt nhất hiện tại để tái lập: **ens5zr 70.03** (LEAD cz, ENS `cz2:E1P cz3:E1D e1:E1 dx:E1P`, ASR `asr-gipformer-r42`, max_tokens 640).
+Còn mở: ghép c5 với ghi chú `Tính:` (cn + c5, tức train lại 3 ghế từ data_full_cn* + c5all), kỳ vọng +0.3 đến +0.5.
