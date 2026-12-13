@@ -1,0 +1,10 @@
+# Mốc so sánh: DeepSeek qua API kiểu OpenAI (provider của LLM_API_KEY), cùng prompt/loop/harness với sft_qwen35.yaml.
+# Chỉ chấm text_oracle. Cần LLM_API_KEY. Hạn giờ nới vì latency API không so được với vLLM local.
+data_root: .
+asr: {cls: BartPhoASR, model: nguyenvulebinh/wav2vec2-bartpho, device: cuda, beam_width: 5}
+llm: {cls: LLM, base_url: "https://api-sf1-cdn.deploy.com/api/v1", model: deepseek-ai/deepseek-v4.1-flash-1017, api_key_env: LLM_API_KEY, temperature: 0, seed: 1234, max_tokens: 2048, timeout_s: 120}
+prompt: {cls: PromptBuilder, history_mode: asr, max_result_items: 10}
+normaliser: {cls: Normaliser, drop_optional_below: 0.2, arg_rates: configs/arg_rates.json}
+policy: {cls: ReadPolicy}
+router: {cls: Router}
+loop: {max_steps: 8, time_budget_s: 300}

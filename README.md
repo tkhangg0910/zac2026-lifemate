@@ -1,11 +1,22 @@
-# LifeMate best baseline: ens5zr (public 70.03)
+# ZAC 2026 LifeMate: solution final ens5zr
 
 Zalo AI Challenge 2026, Track 1 (LifeMate). Đầu vào: yêu cầu nói tiếng Việt (audio) + ngữ cảnh (hồ sơ, lịch sử, app đã cài).
 Đầu ra: chuỗi tool call chạy trên ToolEnv mô phỏng của mẫu. Chấm: state hash là cổng, rồi F1 của call.
 
-Repo này đóng gói bản tốt nhất của team trên public (**ens5zr = 70.03**, nộp 15/11) để mọi người clone về là chạy lại / train lại được.
+Repo gom trọn solution final của team: inference, Docker đã nộp, train ASR, train 5 adapter, sinh data tổng hợp và nhật ký thí nghiệm.
 Code gốc: [Datyth/ZaloAI-Challenge-lifemate](https://github.com/Datyth/ZaloAI-Challenge-lifemate) @ `6ef76e0` (MIT, xem `LICENSE`),
-cộng các bản vá của team (liệt kê ở cuối). Repo không chứa data BTC, trọng số hay token.
+cộng các bản vá của team, liệt kê ở mục 8. Repo không chứa data BTC, trọng số hay token.
+
+## Kết quả cuối
+
+| Vòng | Bản | Điểm |
+|---|---|---|
+| Public | ens5zr, nộp 15/11 | 70.03 |
+| Public | ens5zr chạy lại đúng cấu hình, 16/11 | **70.15**, cao nhất |
+| Docker | ens5zr, nộp 16/11 | MD5 `ef230d9a8d374c9c9ed7150333bd5286` |
+| Private | ens5zr trên private_test 625 mẫu, nộp 20/11 | **59.22** |
+
+Lịch sử mọi lượt nộp: `docs/SUBMISSIONS.md`. Hướng đã thử: `docs/DIRECTIONS.md`. Bài học sau cuộc thi: `docs/COMPETITION_LESSONS.md`.
 
 ## 1. Hệ thống
 
@@ -54,7 +65,7 @@ mẫu 2 bản (gold, kiểu ASR). Tham số: Qwen3.5-4B phần ngôn ngữ 4.66B
 | ens3 (p1 + e1 + dx) | 63.07 | |
 | ens5 (+ d1 + dx2) | 64.70 | |
 | ens5c4 (cx, cx2, cx3, e1, dx) | 67.23 | 3/5 ghế biết c4; molab TB 3.49 s, max 9.14 s / mẫu |
-| ens7 (7 ghế) | 66.91 | không hơn, xem DIRECTIONS.md |
+| ens7 (7 ghế) | 66.91 | không hơn, xem docs/DIRECTIONS.md |
 | ens5n (cx* → cn*, max_tokens 640) | 67.65 | ghi chú `Tính:`; TB 3.68 s, max 12.69 s |
 | ens5nr (ens5n + ASR r42) | 68.40 | ASR train nhiễu; TB 3.69 s, max 8.59 s |
 | **ens5zr** (3 ghế cz = cx + c5, e1, dx, ASR r42) | **70.03** | TB 3.55 s, max 9.34 s; 634 dòng, rỗng 39, hỏi lại 15.0% |
@@ -98,8 +109,10 @@ SEED=42 NOISE=1 bash colab/p1_repro.sh asrfinal          # ASR r42 (bỏ qua n�
 ASR_SRC=models/gip_final_r42 LEAD=cz ENS='cz2:E1P cz3:E1D e1:E1 dx:E1P' NAME=ens5zr bash colab/p1_repro.sh predict
 ```
 
+Chạy trên private_test: thêm `SPLIT=private_test`. Script tự tải zip từ link BTC, link này có thể đã hết hạn.
+
 `predict` dựng `outputs/release/lifemate-final`, ghi ENS vào `configs/release.sh` (rồi `git checkout` lại ở lần sau), chạy vLLM +
-`docker_local.sh` trên public_test, kiểm 634 dòng / 0 trùng, đẩy `submissions/<NAME>` lên HF (cần quyền ghi; chỉ đọc thì lấy file
+`docker_local.sh` trên public_test, kiểm đủ số dòng của split / 0 trùng, đẩy `submissions/<NAME>` lên HF (cần quyền ghi; chỉ đọc thì lấy file
 ở `outputs/pub_<NAME>/`).
 
 ## 4. Docker (nộp private test)
@@ -186,7 +199,6 @@ colab/               p1_repro.sh (driver molab), distill_e1p.py, vnew_score.py, 
 configs/release.sh   cấu hình ens5zr;  configs/splits/validation_ids.json
 docker/              Dockerfile, build.sh, predict.sh, flags.sh
 analysis/            score.py (chấm), noise_analysis.py, hotword_eval.py
-```
 
 - `src/lifemate/ensemble.py`: tách hàm `vote`, thêm `LIFEMATE_VOTE=2stage` (mặc định `flat` = hành vi cũ) + tự kiểm assert.
 - `src/lifemate/asr.py`, `docker_predict.py`: hotword ngữ cảnh qua `LIFEMATE_HOTWORDS_SCORE` (mặc định tắt).
@@ -196,4 +208,8 @@ analysis/            score.py (chấm), noise_analysis.py, hotword_eval.py
 - `configs/release.sh`: ENSEMBLE = ens5zr (ghi đè được bằng biến môi trường `ENSEMBLE`); `docker/flags.sh`: `--max-num-seqs 8`;
   `docker/build.sh`: kiểm đủ mọi adapter; `colab/p1_repro.sh`: chạy ngay trong repo này thay vì clone Datyth.
 
-Hướng đã thử / đang làm / còn mở: **DIRECTIONS.md**.
+datagen/             sinh data tổng hợp distill, askread, c4, c5 bằng DeepSeek + ToolEnv; xem datagen/README.md
+docs/                SUBMISSIONS.md, DIRECTIONS.md, COMPETITION_LESSONS.md
+```
+
+Hướng đã thử / đang làm / còn mở: **docs/DIRECTIONS.md**.

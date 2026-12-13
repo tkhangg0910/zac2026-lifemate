@@ -1,0 +1,17 @@
+# Môi trường chính: agent loop, ASR, scorer (vLLM cài riêng ở requirements-vllm.txt vì xung đột transformers)
+pyyaml
+pytest
+jiwer
+json_repair
+openai
+numpy
+soundfile
+torch>=2.6
+transformers>=5.19
+sentencepiece
+quan-transcribe @ git+https://github.com/qnguyen3/QUAN-Transcribe
+marimo
+tqdm
+anthropic
+claude-agent-sdk
+sherpa-onnx   # src/asr_splice.py: gipformer RNNT trên CPU

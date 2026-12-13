@@ -1,0 +1,9 @@
+# Cấu hình baseline zero-shot (spec mục 6). Đường dẫn tương đối tính từ thư mục gốc repo.
+data_root: .
+asr: {cls: ASR, model: qnguyen3/QUAN-Transcribe-1.0, device: cuda, use_lm: false, beam_width: 32}
+llm: {cls: LLM, base_url: http://localhost:8000/v1, model: Qwen/Qwen3-4B-Instruct-2507, temperature: 0, seed: 1234, max_tokens: 512}
+prompt: {cls: PromptBuilder, history_mode: asr, max_result_items: 10}
+normaliser: {cls: Normaliser, drop_optional_below: 0.2, arg_rates: configs/arg_rates.json}
+policy: {cls: ReadPolicy}
+router: {cls: Router}
+loop: {max_steps: 8, time_budget_s: 22}

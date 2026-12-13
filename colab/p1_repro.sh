@@ -292,8 +292,17 @@ ens_cfg() {  # ENS="e1:E1 d1:E1D": bỏ phiếu từng bước adapter ghế p1 
 }
 
 predict() {
-  local NAME=${NAME:-p1full_asrfinal} A=${ASR_SRC:-models/gipformer-lm-final} O
+  local NAME=${NAME:-p1full_asrfinal} A=${ASR_SRC:-models/gipformer-lm-final} O S=${SPLIT:-public_test}  # SPLIT=private_test: vòng 2
   train && { [ -n "${ASR_SRC:-}" ] || asr; } && kit 0 && qwen || return 1
+  if [ $S = private_test ] && [ ! -s data/train+public_test/private_test/private_test.jsonl ]; then  # tải thẳng từ BTC, không qua HF
+    curl -sfL -o /tmp/private_test.zip https://dl-challenge.zalo.ai/2026/lifemate_argfzdgert/private_test.zip &&
+      python -c "import zipfile; zipfile.ZipFile('/tmp/private_test.zip').extractall('/tmp/pt')" || return 1
+    local j=$(find /tmp/pt -name private_test.jsonl | head -1); [ -n "$j" ] || { echo "zip không có private_test.jsonl"; return 1; }
+    rm -rf data/train+public_test/private_test && cp -r "$(dirname "$j")" data/train+public_test/private_test; fi
+  # ASR_SRC=models/gip_final_<k>: thiếu thì tải HF asr-gipformer-<k> (sau train/base vì base có thể dựng lại $R)
+  if [ -n "${ASR_SRC:-}" ] && [ ! -f $A/encoder.onnx ]; then local k=$(basename $A); k=${k#gip_final_}
+    [ "$(hf down asr-gipformer-$k/ outputs/_hf)" = 1 ] && mkdir -p $A && find outputs/_hf/asr-gipformer-$k -maxdepth 1 -type f ! -name '*.pt' -exec cp {} $A/ \; || return 1; fi
+  [ -f $A/encoder.onnx ] || { echo "thiếu ASR $A"; return 1; }
   venv infer uv pip install -q --python $V/infer/bin/python -e "$R[infer]" || return 1
   local L=${LEAD:-p1}  # LEAD=<member>: adapter phá hoà (ghế llm-lora-p1, prompt E1P) là member này thay cho p1
   [ $L = p1 ] || M=$L member || return 1
@@ -309,13 +318,14 @@ predict() {
   if [ -n "${HOTW:-}" ]; then local a=outputs/release/lifemate-final/asr-gipformer  # HOTW=<w>: hotword ngữ cảnh trong đường predict
     [ -f $a/bpe.vocab ] || { [ "$(hf down asr-gipformer/bpe.vocab outputs/_hf)" = 1 ] && cp outputs/_hf/asr-gipformer/bpe.vocab $a/; } || return 1
     export LIFEMATE_HOTWORDS_SCORE=$HOTW; fi
-  bash scripts/infer/docker_local.sh public_test $O; local rc=$?
+  bash scripts/infer/docker_local.sh $S $O; local rc=$?
   kill $vp 2>/dev/null
   [ $rc = 0 ] || return $rc
-  (cd data/train+public_test/public_test && python -m zaic_tools --split public_test --root .. --validate $R/$O/submission.jsonl) || echo "validate lỗi môi trường, kiểm lại ở local"  # venv train có thể ghi đè, mất zaic_tools
+  (cd data/train+public_test/$S && python -m zaic_tools --split $S --root .. --validate $R/$O/submission.jsonl) || echo "validate lỗi môi trường, kiểm lại ở local"  # venv train có thể ghi đè, mất zaic_tools
   python -c "
 import json,sys; ids=[json.loads(l)['id'] for l in open('$O/submission.jsonl',encoding='utf-8')]
-print('số dòng',len(ids),'id trùng',len(ids)-len(set(ids))); assert len(ids)==634==len(set(ids))" || return 1
+n=sum(1 for _ in open('data/train+public_test/$S/$S.jsonl',encoding='utf-8'))
+print('số dòng',len(ids),'/',n,'id trùng',len(ids)-len(set(ids))); assert len(ids)==n==len(set(ids))" || return 1
   hf up $O submissions/$NAME && echo "PREDICT_DONE $NAME"
 }
 
